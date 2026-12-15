@@ -4,13 +4,16 @@ import type { AppConfig } from '@/types';
 import { useWindows } from '@/contexts/window-context';
 import React, { useEffect, useState } from 'react';
 import { motion, useMotionValue } from 'framer-motion';
+import AppIcon from '@/components/app-icon';
+import { setLaunchOrigin } from '@/lib/launch-origin';
 
 interface DesktopIconProps {
   app: AppConfig;
   constraintsRef: React.RefObject<HTMLDivElement | null>;
+  index?: number;
 }
 
-const DesktopIcon = ({ app, constraintsRef }: DesktopIconProps) => {
+const DesktopIcon = ({ app, constraintsRef, index = 0 }: DesktopIconProps) => {
   const { openWindow, updateIconPosition, desktopIcons } = useWindows();
   const IconComponent = app.icon;
   const [isMobile, setIsMobile] = useState(false);
@@ -49,25 +52,25 @@ const DesktopIcon = ({ app, constraintsRef }: DesktopIconProps) => {
     <motion.button
   // Use motion values for position via `style`. Framer Motion will manage this.
       style={{ x, y, position: 'absolute' }}
-      className="group flex w-20 select-none flex-col items-center justify-center p-2 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+      data-desktop-icon={app.id}
+      initial={{ opacity: 0, scale: 0.6, filter: 'blur(6px)' }}
+      animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+      transition={{ delay: 0.15 + index * 0.035, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+      className="group flex w-[84px] select-none flex-col items-center rounded-lg p-1.5 pb-2 text-center transition-colors hover:bg-white/10 focus:outline-none focus-visible:bg-white/15 focus-visible:ring-2 focus-visible:ring-sky-400/80 data-[selected=true]:bg-sky-400/25 data-[selected=true]:ring-1 data-[selected=true]:ring-sky-300/60"
       aria-label={`Open ${app.title}`}
+      title={app.title}
       onClick={(e) => {
         e.stopPropagation();
         // Prevent opening if the user was dragging the icon
         if (isDraggingRef.current) return;
+        setLaunchOrigin(e.currentTarget);
         openWindow(app);
       }}
-      onDoubleClick={(e) => {
-        e.stopPropagation();
-        // Keep double-click behavior in case users expect it; also open.
-        if (isDraggingRef.current) return;
-        openWindow(app);
-      }}
-      onDragStart={() => { 
+      onDragStart={() => {
         isDraggingRef.current = true;
         hasDraggedRef.current = true;
       }}
-      onDragEnd={(event, info) => { 
+      onDragEnd={() => {
         isDraggingRef.current = false;
         const finalX = x.get();
         const finalY = y.get();
@@ -80,13 +83,11 @@ const DesktopIcon = ({ app, constraintsRef }: DesktopIconProps) => {
       drag={!isMobile} // Only allow drag on desktop
       dragConstraints={constraintsRef}
       dragMomentum={false}
-      whileHover={{ scale: 1.06 }}
-      whileTap={{ scale: 0.94 }}
     >
-      <div className="flex h-14 w-14 items-center justify-center rounded-md border border-white/25 bg-black/25 shadow-xl backdrop-blur-md transition-colors group-hover:bg-black/35">
-        <IconComponent className="h-7 w-7 text-white drop-shadow" />
-      </div>
-      <span className="mt-1 max-w-full rounded bg-black/30 px-1 py-0.5 text-xs font-medium text-white shadow-sm [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">
+      <span className="transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-0.5 group-active:scale-90 drop-shadow-[0_8px_14px_rgba(0,0,0,0.45)]">
+        <AppIcon appId={app.id} icon={IconComponent} size={50} />
+      </span>
+      <span className="mt-1.5 line-clamp-2 max-w-full text-[12px] font-medium leading-tight text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9),0_0_1px_rgba(0,0,0,0.9)]">
         {app.title}
       </span>
     </motion.button>

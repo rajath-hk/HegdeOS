@@ -4,7 +4,8 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import type { WindowInstance } from '@/types';
 import { useWindows } from '@/contexts/window-context';
 import { cn } from '@/lib/utils';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
+import { consumeLaunchOrigin } from '@/lib/launch-origin';
 import ErrorBoundary from './error-boundary';
 
 type WindowProps = WindowInstance;
@@ -29,7 +30,14 @@ const Window = (props: WindowProps) => {
   const [resizeDirection, setResizeDirection] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [snapZone, setSnapZone] = useState<'left' | 'right' | 'top' | null>(null);
+  const [animateLayout, setAnimateLayout] = useState(false);
+  // Grow out of whatever launched this window (icon, start-menu tile...)
+  const [launchOrigin, setLaunchOriginState] = useState(() => {
+    const point = typeof window !== 'undefined' ? consumeLaunchOrigin() : null;
+    return point ? `${point.x - x}px ${point.y - y}px` : '50% 50%';
+  });
+  const firstMaximizeRender = useRef(true);
   
   const windowRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
@@ -65,15 +73,6 @@ const Window = (props: WindowProps) => {
       setPosition({ x, y });
     }
   }, [width, height, x, y, isMobile]);
-
-  // Simulate content loading
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 300);
-    
-    return () => clearTimeout(timer);
-  }, []);
 
   const handleResizeStart = (e: React.MouseEvent<HTMLDivElement>, direction: string) => {
     if (e.button !== 0) return;
@@ -217,6 +216,14 @@ const Window = (props: WindowProps) => {
         const boundedX = Math.max(0, Math.min(newX, window.innerWidth - windowWidth));
         const boundedY = Math.max(0, Math.min(newY, window.innerHeight - windowHeight));
         setPosition({ x: boundedX, y: boundedY });
+
+        const edge = 6;
+        setSnapZone(
+          e.clientY <= edge ? 'top'
+            : e.clientX <= edge ? 'left'
+            : e.clientX >= window.innerWidth - edge ? 'right'
+            : null
+        );
       }
     }
   }, [isResizing, resizeDirection, isDragging, size, position]);
@@ -229,7 +236,26 @@ const Window = (props: WindowProps) => {
       updateWindowPosition(id, position.x, position.y);
     } else if (isDragging) {
       setIsDragging(false);
-      
+
+      // Aero-style snap: drop on an edge to tile or maximize
+      if (snapZone && typeof window !== 'undefined') {
+        setSnapZone(null);
+        setAnimateLayout(true);
+        window.setTimeout(() => setAnimateLayout(false), 380);
+        if (snapZone === 'top') {
+          if (!isMaximized) toggleMaximize(id);
+          return;
+        }
+        const half = Math.round(window.innerWidth / 2);
+        const tile = { x: snapZone === 'left' ? 0 : half, y: 0, width: half, height: window.innerHeight - 48 };
+        setSize({ width: tile.width, height: tile.height });
+        setPosition({ x: tile.x, y: tile.y });
+        updateWindowSize(id, tile.width, tile.height);
+        updateWindowPosition(id, tile.x, tile.y);
+        focusWindow(id);
+        return;
+      }
+
       // Implement window snapping
       const snapThreshold = 20; // pixels from edge to snap
       let finalX = position.x;
@@ -262,7 +288,7 @@ const Window = (props: WindowProps) => {
       // Add a small timeout to ensure the focus is maintained
       setTimeout(() => focusWindow(id), 50);
     }
-  }, [isResizing, isDragging, id, size, position, updateWindowSize, updateWindowPosition, focusWindow]);
+  }, [isResizing, isDragging, snapZone, isMaximized, toggleMaximize, id, size, position, updateWindowSize, updateWindowPosition, focusWindow]);
 
   useEffect(() => {
     if (isResizing || isDragging) {
@@ -281,7 +307,7 @@ const Window = (props: WindowProps) => {
     if (isMobile && isMaximized) {
       setSize({
         width: window.innerWidth,
-        height: window.innerHeight - 40 // Leave space for taskbar
+        height: window.innerHeight - 48 // Leave space for taskbar
       });
       setPosition({ x: 0, y: 0 });
     } else if (isMobile && !isMaximized) {
@@ -298,7 +324,7 @@ const Window = (props: WindowProps) => {
       // Desktop maximization logic
       setSize({
         width: window.innerWidth,
-        height: window.innerHeight - 40 // Leave space for taskbar
+        height: window.innerHeight - 48 // Leave space for taskbar
       });
       setPosition({ x: 0, y: 0 });
     } else if (!isMobile && !isMaximized) {
@@ -312,28 +338,89 @@ const Window = (props: WindowProps) => {
     }
   }, [isMaximized, isMobile, width, height, x, y]);
 
-  if (isMinimized) {
-    return null;
+  // Animate size/position changes from maximize & restore (not during drag/resize)
+  useEffect(() => {
+    if (firstMaximizeRender.current) {
+      firstMaximizeRender.current = false;
+      return;
+    }
+    setAnimateLayout(true);
+    const t = window.setTimeout(() => setAnimateLayout(false), 380);
+    return () => window.clearTimeout(t);
+  }, [isMaximized]);
+
+  // When minimized, fly toward this window's taskbar button
+  let minimizeTarget = { x: 0, y: 220 };
+  if (isMinimized && typeof document !== 'undefined') {
+    const button = document.querySelector(`[data-taskbar-window="${id}"]`);
+    if (button) {
+      const r = button.getBoundingClientRect();
+      minimizeTarget = {
+        x: r.left + r.width / 2 - (position.x + size.width / 2),
+        y: r.top + r.height / 2 - (position.y + size.height / 2),
+      };
+    }
   }
 
+  const snapPreview = snapZone && typeof window !== 'undefined'
+    ? snapZone === 'top'
+      ? { left: 8, top: 8, width: window.innerWidth - 16, height: window.innerHeight - 64 }
+      : { left: snapZone === 'left' ? 8 : window.innerWidth / 2 + 4, top: 8, width: window.innerWidth / 2 - 12, height: window.innerHeight - 64 }
+    : null;
+
   return (
+    <>
+    <AnimatePresence>
+      {snapPreview && (
+        <motion.div
+          key="snap-preview"
+          className="pointer-events-none fixed rounded-xl border border-white/30 bg-sky-400/15 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] backdrop-blur-sm"
+          style={{ zIndex }}
+          initial={{ opacity: 0, ...snapPreview, scale: 0.96 }}
+          animate={{ opacity: 1, ...snapPreview, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        />
+      )}
+    </AnimatePresence>
     <motion.div
       ref={windowRef}
       className={cn(
-        "fixed flex flex-col overflow-hidden rounded-md border bg-background/88 shadow-2xl backdrop-blur-xl transition-shadow",
-        isFocused ? "border-sky-300/70 shadow-black/35" : "border-white/20 shadow-black/25"
+        "fixed flex flex-col overflow-hidden border bg-background text-foreground",
+        animateLayout
+          ? "transition-[left,top,width,height,border-radius,box-shadow] duration-[350ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
+          : "transition-shadow duration-200",
+        isMinimized && "pointer-events-none",
+        isMaximized ? "rounded-none" : "rounded-lg",
+        isFocused
+          ? "border-white/15 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.55),0_8px_20px_-8px_rgba(0,0,0,0.35)]"
+          : "border-white/10 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.4)]"
       )}
-      initial={{ opacity: 0, scale: 0.96, y: 12 }}
-      animate={{ opacity: 1, scale: isFocused ? 1 : 0.995, y: 0 }}
-      exit={{ opacity: 0, scale: 0.96, y: 12 }}
-      transition={{ type: 'spring', stiffness: 360, damping: 32, mass: 0.8 }}
+      inert={isMinimized}
+      aria-hidden={isMinimized || undefined}
+      initial={{ opacity: 0, scale: launchOrigin === '50% 50%' ? 0.94 : 0.2, filter: 'blur(8px)' }}
+      animate={
+        isMinimized
+          ? { opacity: 0, scale: 0.12, x: minimizeTarget.x, y: minimizeTarget.y, filter: 'blur(4px)' }
+          : { opacity: 1, scale: 1, x: 0, y: 0, filter: 'blur(0px)' }
+      }
+      exit={{ opacity: 0, scale: 0.9, filter: 'blur(6px)', transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
+      transition={
+        isMinimized
+          ? { duration: 0.32, ease: [0.55, 0, 0.75, 0.2] }
+          : { duration: 0.42, ease: [0.16, 1, 0.3, 1] }
+      }
       style={{
         width: size.width,
         height: size.height,
         zIndex,
         left: position.x,
         top: position.y,
-        willChange: 'transform'
+        transformOrigin: isMinimized ? '50% 50%' : launchOrigin,
+      }}
+      onAnimationComplete={() => {
+        // After the first open, scale around the centre (minimize/restore)
+        if (launchOrigin !== '50% 50%') setLaunchOriginState('50% 50%');
       }}
       onMouseDown={(e) => {
         e.stopPropagation();
@@ -353,62 +440,65 @@ const Window = (props: WindowProps) => {
       <div 
         ref={headerRef}
         className={cn(
-          "h-10 flex cursor-move items-center justify-between border-b px-3 transition-colors duration-200 ease-in-out",
-          isFocused 
-            ? "border-white/20 bg-slate-950/70 text-white" 
-            : "border-border/60 bg-background/70 text-foreground"
+          "group/titlebar relative flex h-10 shrink-0 cursor-default items-center border-b px-2 transition-colors duration-200",
+          isFocused
+            ? "border-border bg-muted text-foreground"
+            : "border-border/60 bg-muted/60 text-muted-foreground"
         )}
         onDoubleClick={handleDoubleClick}
         onMouseDown={handleDragStart}
         onTouchStart={handleDragStart}
         role="banner"
       >
-        <div className="flex items-center space-x-2">
-          <button
-            type="button"
-            className="h-3 w-3 rounded-full bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-300"
-            aria-label="Close window"
-            title="Close"
-            onClick={(e) => { e.stopPropagation(); closeWindow(id); }}
-          />
-          
-          <button
-            type="button"
-            className="h-3 w-3 rounded-full bg-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-300"
-            aria-label="Minimize window"
-            title="Minimize"
-            onClick={(e) => { e.stopPropagation(); toggleMinimize(id); }}
-          />
-
-          <button
-            type="button"
-            className="h-3 w-3 rounded-full bg-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-300"
-            aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
-            title={isMaximized ? 'Restore' : 'Maximize'}
-            onClick={(e) => { e.stopPropagation(); toggleMaximize(id); }}
-          />
-
-          {/* Screen-reader only description so color cues are not the only signal */}
-          <span className="sr-only">Window controls: close, minimize, maximize</span>
+        <div className="relative z-10 flex items-center" role="group" aria-label="Window controls">
+          {[
+            { label: 'Close window', title: 'Close', color: 'bg-[#ff5f57]', idle: 'group-hover/titlebar:bg-[#ff5f57]', glyph: 'M3 3l4 4M7 3l-4 4', onClick: () => closeWindow(id) },
+            { label: 'Minimize window', title: 'Minimize', color: 'bg-[#febc2e]', idle: 'group-hover/titlebar:bg-[#febc2e]', glyph: 'M2.5 5h5', onClick: () => toggleMinimize(id) },
+            {
+              label: isMaximized ? 'Restore window' : 'Maximize window',
+              title: isMaximized ? 'Restore' : 'Maximize',
+              color: 'bg-[#28c840]',
+              idle: 'group-hover/titlebar:bg-[#28c840]',
+              glyph: isMaximized ? 'M3 7V3h4M7 3L3 7' : 'M3 7h4V3M3 7l4-4',
+              onClick: () => toggleMaximize(id),
+            },
+          ].map((control) => (
+            <button
+              key={control.title}
+              type="button"
+              className="flex h-7 w-6 items-center justify-center rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={control.label}
+              title={control.title}
+              onClick={(e) => { e.stopPropagation(); control.onClick(); }}
+            >
+              <span
+                className={cn(
+                  "flex h-3 w-3 items-center justify-center rounded-full ring-1 ring-inset ring-black/15 transition-colors",
+                  isFocused ? control.color : cn("bg-muted-foreground/30", control.idle)
+                )}
+              >
+                <svg viewBox="0 0 10 10" className="h-2 w-2 opacity-0 transition-opacity group-hover/titlebar:opacity-100" aria-hidden="true">
+                  <path d={control.glyph} stroke="rgba(0,0,0,0.6)" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+                </svg>
+              </span>
+            </button>
+          ))}
         </div>
-        
-        <div className="text-sm font-medium truncate mx-4 flex-grow text-center" role="heading" aria-level={2}>
+
+        <div
+          className="pointer-events-none absolute inset-x-24 truncate text-center text-[13px] font-medium"
+          role="heading"
+          aria-level={2}
+        >
           {title}
         </div>
       </div>
 
       {/* Window Content */}
-      <div className="relative flex-grow overflow-auto bg-background/92" role="main">
-        {isLoading ? (
-          <div className="absolute inset-0 flex items-center justify-center" role="status">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
-            <span className="sr-only">Loading...</span>
-          </div>
-        ) : (
-          <ErrorBoundary>
-            {content}
-          </ErrorBoundary>
-        )}
+      <div className="relative min-h-0 flex-grow overflow-auto bg-background" role="region" aria-label={title}>
+        <ErrorBoundary>
+          {content}
+        </ErrorBoundary>
       </div>
 
       {/* Resize Handles (only on desktop) */}
@@ -449,6 +539,7 @@ const Window = (props: WindowProps) => {
         </>
       )}
     </motion.div>
+    </>
   );
 };
 

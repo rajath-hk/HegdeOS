@@ -45,7 +45,7 @@ const MediaPlayer = () => {
     },
     {
       id: 3,
-      title: "PortfolioOS Introduction",
+      title: "HegdeOS Introduction",
       artist: "Rajath Hegde",
       duration: "3:15",
       cover: "/images/portfolio-demo.jpg"

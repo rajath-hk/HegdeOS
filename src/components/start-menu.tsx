@@ -27,12 +27,21 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useIsMobile } from '@/hooks/use-mobile';
+import AppIcon from '@/components/app-icon';
+import OsLogo from '@/components/os-logo';
+import { setLaunchOrigin } from '@/lib/launch-origin';
 
 const StartMenu = () => {
   const { openWindow, desktopIcons, openAppById } = useWindows();
   const isMobile = useIsMobile();
   const [activeCategory, setActiveCategory] = useState('all');
   const startMenuRef = useRef<HTMLDivElement>(null);
+
+  const launch = (appId: string, el: HTMLElement) => {
+    setLaunchOrigin(el);
+    openAppById(appId);
+    window.dispatchEvent(new CustomEvent('closeStartMenu'));
+  };
 
   const openSystemSearch = () => {
     if (typeof window === 'undefined') return;
@@ -92,11 +101,14 @@ const StartMenu = () => {
   if (isMobile) {
     return (
       <motion.div
+        key="start-mobile"
         ref={startMenuRef}
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 20 }}
-        className="bg-background/90 backdrop-blur-xl rounded-t-xl border-t border-x shadow-2xl w-full max-w-md mx-auto"
+        initial={{ opacity: 0, y: 40, scale: 1, filter: 'blur(0px)' }}
+        animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+        exit={{ opacity: 0, y: 40, transition: { duration: 0.18 } }}
+        transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
+        id="start-menu"
+        className="mx-auto w-full max-w-md rounded-t-2xl border-x border-t bg-popover/95 text-popover-foreground shadow-2xl backdrop-blur-xl"
         role="dialog"
         aria-label="Start Menu"
         aria-modal="true"
@@ -105,10 +117,10 @@ const StartMenu = () => {
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold">HegdeOS</h2>
             <div className="flex items-center space-x-2">
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="User profile">
+              <Button variant="ghost" size="icon" className="h-10 w-10" aria-label="About me" onClick={() => openAppById('about')}>
                 <User className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Settings">
+              <Button variant="ghost" size="icon" className="h-10 w-10" aria-label="Settings" onClick={() => openAppById('settings')}>
                 <Settings className="h-4 w-4" />
               </Button>
             </div>
@@ -122,18 +134,11 @@ const StartMenu = () => {
               <Button
                 key={app.id}
                 variant="ghost"
-                className="flex flex-col h-16 items-center justify-center p-1"
-                onClick={() => {
-                  // Use openAppById to ensure correct app mapping from desktopIcons
-                  if (app.id) {
-                    openAppById(app.id);
-                  }
-                }}
+                className="flex h-[78px] flex-col items-center justify-center p-1"
+                onClick={(e) => launch(app.id, e.currentTarget)}
               >
-                <div className="w-8 h-8 rounded-lg bg-black/10 dark:bg-white/10 flex items-center justify-center mb-1">
-                  <IconComponent className="w-4 h-4" />
-                </div>
-                <span className="text-xs text-center truncate w-full">{app.title}</span>
+                <AppIcon appId={app.id} icon={IconComponent} size={36} className="mb-1" />
+                <span className="w-full truncate pb-0.5 text-center text-xs leading-5">{app.title}</span>
               </Button>
             );
           })}
@@ -155,19 +160,25 @@ const StartMenu = () => {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 20 }}
-      className="bg-background/90 backdrop-blur-xl rounded-lg border shadow-2xl w-[600px] h-[500px] flex flex-col"
+      key="start-desktop"
+      initial={{ opacity: 0, y: 24, scale: 0.97, filter: 'blur(6px)' }}
+      animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+      exit={{ opacity: 0, y: 16, scale: 0.98, filter: 'blur(4px)', transition: { duration: 0.15 } }}
+      transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+      style={{ transformOrigin: '0% 100%' }}
+      id="start-menu"
+      role="dialog"
+      aria-label="Start menu"
+      className="flex h-[500px] w-[600px] flex-col overflow-hidden rounded-xl border bg-popover/95 text-popover-foreground shadow-2xl shadow-black/40 backdrop-blur-xl"
     >
       {/* Header */}
       <div className="p-4 border-b flex items-center justify-between">
-        <h2 className="text-xl font-bold">HegdeOS</h2>
+        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight"><OsLogo size={26} />HegdeOS</h2>
         <div className="flex items-center space-x-2">
-          <Button variant="ghost" size="icon">
+          <Button variant="ghost" size="icon" aria-label="About me" onClick={() => openAppById('about')}>
             <User className="h-5 w-5" />
           </Button>
-          <Button variant="ghost" size="icon">
+          <Button variant="ghost" size="icon" aria-label="Settings" onClick={() => openAppById('settings')}>
             <Settings className="h-5 w-5" />
           </Button>
         </div>
@@ -186,36 +197,42 @@ const StartMenu = () => {
             key={category.id}
             variant="ghost"
             size="sm"
-            className={`rounded-none border-b-2 ${activeCategory === category.id ? 'border-blue-500 text-blue-500' : 'border-transparent'}`}
+            className={`relative rounded-none ${activeCategory === category.id ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
             onClick={() => setActiveCategory(category.id)}
           >
             {category.label}
+            {activeCategory === category.id && (
+              <motion.span
+                layoutId="start-category"
+                className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary"
+                transition={{ type: 'spring', stiffness: 500, damping: 40 }}
+              />
+            )}
           </Button>
         ))}
       </div>
       
       {/* Apps Grid */}
       <div className="flex-grow overflow-y-auto p-4">
-        <div className="grid grid-cols-4 gap-4">
-          {getAppsByCategory().map((app) => {
+        <div className="grid grid-cols-4 gap-2">
+          {getAppsByCategory().map((app, index) => {
             const IconComponent = app.icon;
             return (
-              <Button
-                key={app.id}
-                variant="ghost"
-                className="flex flex-col h-20 items-center justify-center p-2 hover:bg-accent"
-                onClick={() => {
-                  // Use openAppById to ensure correct app mapping from desktopIcons
-                  if (app.id) {
-                    openAppById(app.id);
-                  }
-                }}
+              <motion.div
+                key={`${activeCategory}-${app.id}`}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.04 + index * 0.02, duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
               >
-                <div className="w-10 h-10 rounded-lg bg-black/10 dark:bg-white/10 flex items-center justify-center mb-2">
-                  <IconComponent className="w-5 h-5" />
-                </div>
-                <span className="text-sm text-center truncate w-full">{app.title}</span>
+              <Button
+                variant="ghost"
+                className="group flex h-[84px] w-full flex-col items-center justify-center p-2 hover:bg-accent"
+                onClick={(e) => launch(app.id, e.currentTarget)}
+              >
+                <AppIcon appId={app.id} icon={IconComponent} size={40} className="mb-2 transition-transform duration-200 group-hover:scale-110 group-active:scale-95" />
+                <span className="w-full truncate pb-0.5 text-center text-xs font-medium leading-5">{app.title}</span>
               </Button>
+              </motion.div>
             );
           })}
         </div>
@@ -225,14 +242,13 @@ const StartMenu = () => {
       <div className="p-4 border-t flex items-center justify-between">
         <div className="flex items-center space-x-3">
             <div
-              className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600"
               role="img"
               aria-label={`User avatar for ${portfolioConfig.personal.name}`}
               title={`User avatar for ${portfolioConfig.personal.name}`}
             >
               {/* Include an icon for non-color dependent affordance; icon hidden from AT since we provide aria-label on container */}
-              <User className="w-4 h-4 text-white mr-1" aria-hidden="true" />
-              <span className="text-white font-bold">{portfolioConfig.personal.name.charAt(0)}</span>
+              <span className="text-sm font-semibold text-white">{portfolioConfig.personal.name.charAt(0)}</span>
             </div>
           <div>
             <p className="font-medium">{portfolioConfig.personal.name}</p>

@@ -56,7 +56,7 @@ const Gallery = () => {
       id: 5,
       src: 'https://via.placeholder.com/400x300/00E5FF/000000?text=Portfolio+Desktop',
       title: 'Portfolio Desktop View',
-      description: 'Desktop version of the PortfolioOS interface',
+      description: 'Desktop version of the HegdeOS interface',
       category: 'Portfolio',
       date: '2024-01-05'
     },
@@ -64,7 +64,7 @@ const Gallery = () => {
       id: 6,
       src: 'https://via.placeholder.com/400x300/00E5FF/000000?text=Portfolio+Mobile',
       title: 'Portfolio Mobile View',
-      description: 'Mobile responsive design of the PortfolioOS',
+      description: 'Mobile responsive design of the HegdeOS',
       category: 'Portfolio',
       date: '2024-01-05'
     },

@@ -1,37 +1,38 @@
 import React from 'react';
-import Image from 'next/image';
+import { MapPin } from 'lucide-react';
 import { portfolioConfig } from '@/config/portfolio';
 
 const AboutContent = () => {
   const { personal } = portfolioConfig;
+  const initials = personal.name.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase();
   
   return (
-    <div className="prose prose-sm md:prose-base dark:prose-invert max-w-none p-6 space-y-6">
-      <div className="flex flex-col sm:flex-row items-start gap-6 not-prose">
-        <div className="relative h-48 w-48 rounded-lg overflow-hidden shadow-md">
-          <Image
-            src="https://via.placeholder.com/400x400/00E5FF/000000?text=Rajath+Hegde"
-            alt={personal.name}
-            fill
-            className="object-cover"
-            data-ai-hint="person portrait"
-            onError={(e) => { e.currentTarget.src = '/logo.png'; }}
-          />
+    <div className="mx-auto max-w-3xl space-y-8 p-6 md:p-8">
+      <header className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+        <div
+          className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-600 text-3xl font-semibold tracking-tight text-white shadow-lg shadow-sky-900/30"
+          role="img"
+          aria-label={personal.name}
+        >
+          {initials}
         </div>
-        <div className="flex-1 space-y-4">
-          <h1 className="text-3xl font-bold tracking-tight">{personal.name} | {personal.title}</h1>
-          <p className="text-lg text-muted-foreground">
-            {personal.bio}
-          </p>
-          <p className="text-muted-foreground">
-            Based in {personal.location} 🌟
+        <div className="min-w-0 space-y-1.5">
+          <h1 className="text-3xl font-semibold tracking-[-0.02em] [text-wrap:balance]">{personal.name}</h1>
+          <p className="text-base font-medium text-primary">{personal.title}</p>
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            {personal.location}
           </p>
         </div>
-      </div>
+      </header>
 
-      <div className="space-y-6">
+      <p className="max-w-[65ch] text-[15px] leading-relaxed text-muted-foreground">
+        {personal.bio}
+      </p>
+
+      <div className="max-w-[65ch] space-y-8 text-[15px] leading-relaxed">
         <section>
-          <h2 className="text-2xl font-semibold mb-4">Welcome to HegdeOS 👋</h2>
+          <h2 className="mb-2 text-lg font-semibold tracking-tight">Welcome to HegdeOS</h2>
           <p>
             I'm a passionate developer who believes in the power of technology to solve real-world problems. 
             HegdeOS is more than just a portfolio—it's a reflection of my journey in tech, designed as 
@@ -41,7 +42,7 @@ const AboutContent = () => {
         </section>
 
         <section>
-          <h2 className="text-2xl font-semibold mb-4">What Drives Me 🎯</h2>
+          <h2 className="mb-2 text-lg font-semibold tracking-tight">What drives me</h2>
           <p>
             My journey in development is driven by three core principles: thoughtful design, clean code, and 
             continuous learning. I specialize in creating intuitive, efficient applications that make a real 
@@ -50,11 +51,11 @@ const AboutContent = () => {
         </section>
 
         <section>
-          <h2 className="text-2xl font-semibold mb-4">My Expertise 💻</h2>
+          <h2 className="mb-2 text-lg font-semibold tracking-tight">My expertise</h2>
           <p>
             With a strong foundation in full-stack development, I've developed expertise in:
           </p>
-          <ul className="list-disc pl-6 space-y-2 mt-2">
+          <ul className="mt-3 list-disc space-y-1.5 pl-5 marker:text-primary">
             <li>Modern frontend development with React, Next.js, and TypeScript</li>
             <li>Building scalable backend systems using Node.js and Python</li>
             <li>Creating engaging user experiences with thoughtful UI/UX design</li>

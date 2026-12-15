@@ -26,22 +26,24 @@
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
   }
   
+  /* Shell chrome always sits on a dark wallpaper, so it stays dark in both themes */
   .glassy-taskbar {
-    background-color: rgba(255, 255, 255, 0.15);
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    box-shadow: 0 -2px 20px rgba(0, 0, 0, 0.1);
+    background-color: rgba(9, 13, 24, 0.72);
+    backdrop-filter: saturate(160%) blur(24px);
+    -webkit-backdrop-filter: saturate(160%) blur(24px);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 -8px 24px -12px rgba(0, 0, 0, 0.5);
+    color: rgb(241, 245, 249);
   }
-  
+
   .glassy-taskbar-dark {
-    background-color: rgba(30, 30, 30, 0.2);
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 -2px 20px rgba(0, 0, 0, 0.2);
+    background-color: rgba(9, 13, 24, 0.72);
+    backdrop-filter: saturate(160%) blur(24px);
+    -webkit-backdrop-filter: saturate(160%) blur(24px);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    color: rgb(241, 245, 249);
   }
-  
+
   .glassy-icon {
     background-color: rgba(255, 255, 255, 0.1);
     backdrop-filter: saturate(180%) blur(10px);
@@ -112,6 +114,36 @@
     @apply bg-background text-foreground;
   }
   
+  ::selection {
+    background-color: hsl(var(--primary) / 0.3);
+  }
+
+  input, textarea {
+    caret-color: hsl(var(--primary));
+  }
+
+  /* Thin, theme-aware scrollbars inside windows and menus */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.35) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--muted-foreground) / 0.35);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.55);
+  }
+
   /* Better mobile touch handling */
   body {
     -webkit-tap-highlight-color: transparent;
@@ -159,7 +191,7 @@
   
   /* Better focus states for mobile */
   :focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
   
@@ -194,5 +226,44 @@
   
   h3 {
     font-size: 1.25rem;
+  }
+}
+
+/* ---------- Ambient wallpaper light ---------- */
+.ambient-light {
+  background:
+    radial-gradient(38% 32% at 22% 30%, rgba(56, 189, 248, 0.16), transparent 70%),
+    radial-gradient(34% 30% at 78% 62%, rgba(167, 139, 250, 0.14), transparent 70%),
+    radial-gradient(30% 26% at 55% 18%, rgba(45, 212, 191, 0.1), transparent 70%);
+  mix-blend-mode: screen;
+  animation: ambient-drift 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes ambient-drift {
+  0% { transform: translate3d(-3%, -2%, 0) scale(1); }
+  50% { transform: translate3d(2%, 3%, 0) scale(1.08); }
+  100% { transform: translate3d(4%, -3%, 0) scale(1.02); }
+}
+
+/* Boot logo: stroke draws in, fill follows */
+@keyframes logo-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes logo-fill {
+  to { fill-opacity: 1; }
+}
+.logo-stroke {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  fill-opacity: 0;
+  animation: logo-draw 1.4s cubic-bezier(0.65, 0, 0.35, 1) forwards, logo-fill 0.6s ease-out 1.2s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-light { animation: none; }
+  .logo-stroke { animation: none; stroke-dashoffset: 0; fill-opacity: 1; }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
   }
 }

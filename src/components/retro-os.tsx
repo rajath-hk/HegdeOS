@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { WindowProvider, useWindows } from '@/contexts/window-context';
 import Desktop from './desktop';
 import BootScreen from './boot-screen';
@@ -11,6 +12,7 @@ import SystemSearch from './system-search';
 const OsUi = () => {
   const [booted, setBooted] = useState(false);
   const [showBootScreen, setShowBootScreen] = useState(true);
+  const [sessionChecked, setSessionChecked] = useState(false);
 
   // Check if we've already shown the boot screen in this session
   useEffect(() => {
@@ -20,6 +22,7 @@ const OsUi = () => {
       setShowBootScreen(false);
       setBooted(true);
     }
+    setSessionChecked(true);
   }, []);
 
   const handleBootComplete = () => {
@@ -30,24 +33,20 @@ const OsUi = () => {
     }
   };
 
-  if (showBootScreen) {
-    return (
-      <ErrorBoundary>
-        <BootScreen onComplete={handleBootComplete} />
-      </ErrorBoundary>
-    );
-  }
-
-  if (!booted) {
-    return null;
-  }
-
   return (
-    <ErrorBoundary>
-      <WindowProvider>
-        <OsUiInner />
-      </WindowProvider>
-    </ErrorBoundary>
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
+        {booted && (
+          <WindowProvider>
+            <OsUiInner />
+          </WindowProvider>
+        )}
+        {/* Boot / lock screen lifts away over the freshly mounted desktop */}
+        <AnimatePresence>
+          {sessionChecked && showBootScreen && <BootScreen key="boot" onComplete={handleBootComplete} />}
+        </AnimatePresence>
+      </ErrorBoundary>
+    </MotionConfig>
   );
 };
 

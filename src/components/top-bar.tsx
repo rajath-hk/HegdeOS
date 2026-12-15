@@ -73,7 +73,7 @@ const TopBar = () => {
             className="h-6 px-2 hover:bg-accent"
             onClick={() => setShowStartMenu(!showStartMenu)}
           >
-            <span className="font-bold text-sm">PortfolioOS</span>
+            <span className="font-bold text-sm">HegdeOS</span>
             <ChevronDown className="w-3 h-3 ml-1" />
           </Button>
         </div>

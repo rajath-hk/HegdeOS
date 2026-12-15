@@ -83,7 +83,7 @@ const saveIconsState = (icons: AppConfig[]) => {
 
 const initialAppsData: AppConfig[] = [
   // First Row (Top)
-  { id: 'about', title: 'About Me', icon: FileText, content: null, defaultSize: { width: 550, height: 400 }, x: 20, y: 50, order: 1 },
+  { id: 'about', title: 'About Me', icon: FileText, content: null, defaultSize: { width: 680, height: 560 }, x: 20, y: 50, order: 1 },
   { id: 'projects', title: 'Projects', icon: Folder, content: null, defaultSize: { width: 650, height: 500 }, x: 130, y: 50, order: 2 },
   { id: 'skills', title: 'Skills', icon: Award, content: null, defaultSize: { width: 700, height: 600 }, x: 240, y: 50, order: 3 },
   { id: 'contact', title: 'Contact', icon: Mail, content: null, defaultSize: { width: 450, height: 580 }, x: 350, y: 50, order: 4 },

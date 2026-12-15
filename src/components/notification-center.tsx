@@ -215,7 +215,7 @@ const NotificationCenter = () => {
       <button
         ref={openButtonRef}
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-md hover:bg-accent focus:outline-none focus:ring-2 focus:ring-ring transition-colors"
+        className="relative flex h-9 w-9 items-center justify-center rounded-md text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
         aria-label={isOpen ? "Close notifications" : "Open notifications"}
         aria-expanded={isOpen}
         aria-haspopup="true"
@@ -226,9 +226,9 @@ const NotificationCenter = () => {
           }
         }}
       >
-        <Bell className="h-5 w-5" />
+        <Bell className="h-4 w-4" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 flex h-2 w-2">
+          <span className="absolute right-1.5 top-1.5 flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" aria-label={`${unreadCount} unread notifications`}></span>
           </span>
@@ -242,7 +242,7 @@ const NotificationCenter = () => {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0, transition: { duration: 0.3, ease: [0.4, 0, 0.2, 1] } }}
             exit={{ opacity: 0, y: 10, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } }}
-            className="absolute right-0 bottom-full mb-2 w-96 bg-background/90 backdrop-blur-xl border rounded-lg shadow-xl z-[100] overflow-hidden"
+            className="absolute right-0 bottom-full mb-3 w-96 overflow-hidden rounded-lg border bg-popover/95 text-popover-foreground shadow-2xl shadow-black/40 backdrop-blur-xl z-[100]"
             role="dialog"
             aria-label="Notifications center"
             aria-modal="true"
